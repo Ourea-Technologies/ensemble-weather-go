@@ -7,7 +7,7 @@ independent of the API version; every 0.x release targets API contract v1.
 
 ## [Unreleased]
 
-## [0.1.0] - unreleased
+## [0.1.0] - 2026-12-01
 
 The first tagged release, at `oureawx.com/go/ensemble-weather@v0.1.0`.
 Targets the v1 contract at ensemble-weather-spec 7954268 (the server's
