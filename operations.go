@@ -205,7 +205,12 @@ func (c *Client) Forecast(ctx context.Context, location string, params *Forecast
 	return c.forecast(ctx, opLocationForecast, segs, plan)
 }
 
-// GetPointForecast returns the forecast at a point. It needs a Pro API key.
+// GetPointForecast returns the forecast at a point. It needs an API key: a
+// Free key gets 1,000 of these per UTC calendar month, then a 429 with Code
+// "MONTHLY_QUOTA_EXCEEDED" ([ErrRateLimited]) until the month turns, with
+// RetryAfter the time until then; a Pro key is unmetered. With no key the API
+// answers [CodeProRequired], with NearestLocation when a named location is
+// close enough.
 func (c *Client) GetPointForecast(ctx context.Context, at Point, params *ForecastParams) (*ForecastResponse, error) {
 	if params != nil && len(params.Elevations) > 0 {
 		return nil, usageError(opPointForecast.id, "Elevations applies only to location forecasts; set Point.ElevationM instead")

@@ -9,13 +9,11 @@ import (
 )
 
 // TestReadmeQuickstartIsTheExample keeps the README's quickstart identical to
-// examples/quickstart/main.go (from its package clause on), which CI runs.
+// the examples CI runs (from their package clause on): its first Go block is
+// examples/point-forecast/main.go, and its second, the no-key snippet, is
+// examples/quickstart/main.go.
 func TestReadmeQuickstartIsTheExample(t *testing.T) {
 	readme, err := os.ReadFile("README.md")
-	if err != nil {
-		t.Fatal(err)
-	}
-	example, err := os.ReadFile("examples/quickstart/main.go")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -23,16 +21,23 @@ func TestReadmeQuickstartIsTheExample(t *testing.T) {
 	if !ok {
 		t.Fatal("README has no Quickstart section")
 	}
-	_, block, ok := strings.Cut(section, "```go\n")
-	if !ok {
-		t.Fatal("README Quickstart has no Go block")
-	}
-	block, _, _ = strings.Cut(block, "```")
-	i := strings.Index(string(example), "package main")
-	if i < 0 {
-		t.Fatal("example has no package clause")
-	}
-	if block != string(example[i:]) {
-		t.Errorf("README quickstart differs from examples/quickstart/main.go:\n--- README\n%s\n--- example\n%s", block, example[i:])
+	for _, example := range []string{"examples/point-forecast/main.go", "examples/quickstart/main.go"} {
+		var block string
+		_, section, ok = strings.Cut(section, "```go\n")
+		if !ok {
+			t.Fatalf("README Quickstart has no Go block for %s", example)
+		}
+		block, section, _ = strings.Cut(section, "```")
+		code, err := os.ReadFile(example)
+		if err != nil {
+			t.Fatal(err)
+		}
+		i := strings.Index(string(code), "package main")
+		if i < 0 {
+			t.Fatalf("%s has no package clause", example)
+		}
+		if block != string(code[i:]) {
+			t.Errorf("README quickstart differs from %s:\n--- README\n%s\n--- example\n%s", example, block, code[i:])
+		}
 	}
 }

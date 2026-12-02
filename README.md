@@ -19,10 +19,76 @@ go get oureawx.com/go/ensemble-weather@v0.1.0
 
 ## Quickstart
 
-No signup and no key: an anonymous forecast for Mt. Hood Meadows, printing
-the next 24 hours' temperature as a range (p10 to p90) and the chance of at
-least 6 in (15 cm) of snow in the next 24 hours. Save it as `main.go` in a new
-module (`go mod init example`, then the `go get` above) and `go run .`:
+A forecast at any coordinates in the forecast domain (CONUS), with a free API
+key. Create an account at https://oureawx.com/register, then make a key at
+https://oureawx.com/account, and export it:
+
+```sh
+export OUREA_API_KEY=ow_...
+```
+
+Save this as `main.go` in a new module (`go mod init example`, then the
+`go get` above) and `go run .`:
+
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"os"
+
+	ew "oureawx.com/go/ensemble-weather"
+)
+
+func main() {
+	apiKey := os.Getenv("OUREA_API_KEY") // free API key, 1,000 coordinate forecasts a month
+	if apiKey == "" {
+		fmt.Println("point-forecast: set OUREA_API_KEY to your free API key to run this example")
+		return
+	}
+	client := ew.NewClient(ew.WithAPIKey(apiKey))
+
+	at := ew.Point{Lat: 45.3311, Lon: -121.6649, ElevationM: ew.Ptr(2050.0)}
+	f, err := client.GetPointForecast(context.Background(), at, &ew.ForecastParams{MaxHours: 48})
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	fmt.Printf("%s, %d members from %d models (run %s)\n",
+		f.Location.Name, f.ModelRun.TotalMembers, len(f.ModelRun.Models), f.ModelRun.InitializedAt.Format("2006-01-02 15Z"))
+	wind := f.Units.For(ew.WindSpeed).Symbol()
+	for _, hour := range f.Series.Timeseries {
+		median, ok := hour.Ensemble.WindSpeed.Median()
+		if !ok {
+			continue
+		}
+		fmt.Printf("%s  wind median %.1f %s", hour.ValidTime.Format("Mon 15:04"), median, wind)
+		if r, ok := hour.Ensemble.WindSpeed.Range80(); ok {
+			fmt.Printf(" (p10-p90 %s)", r)
+		}
+		fmt.Println()
+	}
+	if f.RateLimit != nil {
+		fmt.Printf("rate limit: %d of %d left\n", f.RateLimit.Remaining, f.RateLimit.Limit)
+	}
+}
+```
+
+This is [`examples/point-forecast/main.go`](examples/point-forecast/main.go)
+without its header comment; CI runs it. A free key gets **1,000 forecasts by
+coordinates per UTC calendar month**, shared by the account's keys. Past
+that, the call returns an `*ew.Error` with `Code == "MONTHLY_QUOTA_EXCEEDED"`
+(a `429`, so `errors.Is(err, ew.ErrRateLimited)`) until 00:00 UTC on the 1st;
+its `RetryAfter` is the time until then. A Pro key is unmetered.
+
+### No key: named locations
+
+No signup and no key: forecasts for named locations (ski areas, passes,
+towns) are open to anonymous calls. This one prints Mt. Hood Meadows' next
+24 hours' temperature as a range (p10 to p90) and the chance of at least 6 in
+(15 cm) of snow in the next 24 hours:
 
 ```go
 package main
@@ -74,13 +140,20 @@ Pass a key to the constructor, or set `OUREA_API_KEY` and call
 client := ew.NewClient(ew.WithAPIKey("ow_..."))
 ```
 
-| | Anonymous / Free key | Pro key |
-|---|---|---|
-| Named-location forecasts, current conditions, alerts | yes, 10-day (240 h) horizon | yes, 15-day (360 h) horizon |
-| Forecasts and current conditions at coordinates | no | yes |
-| Per-model breakdowns, historical runs | no | yes |
-| Ensemble members | pooled view | every variable |
-| Snow trend (`SnowTrend`) | no (`PLUS_REQUIRED`; a Plus key works) | yes |
+| | Anonymous | Free key | Pro key |
+|---|---|---|---|
+| Named-location forecasts, current conditions, alerts | yes, 10-day (240 h) horizon | yes, 10-day (240 h) horizon | yes, 15-day (360 h) horizon |
+| Forecasts at coordinates (`GetPointForecast`) | no (`PRO_REQUIRED`) | 1,000 per month | yes, unmetered |
+| Current conditions and alerts at coordinates | no | no | yes |
+| Per-model breakdowns, historical runs | no | no | yes |
+| Ensemble members | pooled view | pooled view | every variable |
+| Snow trend (`SnowTrend`) | no (`PLUS_REQUIRED`) | no (`PLUS_REQUIRED`; a Plus key works) | yes |
+
+Get a key: create an account at https://oureawx.com/register, then make a
+key at https://oureawx.com/account. The free key's 1,000 forecasts by
+coordinates reset at 00:00 UTC on the 1st of each month; past them the API
+answers `429 MONTHLY_QUOTA_EXCEEDED`. A key on a Plus or Founder account is
+a Free key for forecasts by coordinates.
 
 Plans and limits: https://oureawx.com/pricing. The key is sent only as
 `X-API-Key`, only to the configured base URL, and never appears in errors,
@@ -203,7 +276,7 @@ avalanche zone's `Properties.ForecastURL` stays `forecast_url`.
 
 | Method on `*Client` | Route | Access |
 |---|---|---|
-| `Forecast`, `GetPointForecast` | a named location's forecast; one at coordinates | anonymous; Pro |
+| `Forecast`, `GetPointForecast` | a named location's forecast; one at coordinates | anonymous; key (Free: 1,000 a month) |
 | `Current`, `GetPointCurrent` | current conditions (a mountain pass also gets `Pass`) | anonymous; Pro |
 | `Alerts`, `GetPointAlerts` | active alerts | anonymous; Pro |
 | `Nearby`, `GetPointNearby` | nearby locations | anonymous |
@@ -227,13 +300,13 @@ Each is a complete program; run it with `go run ./examples/<name>`.
 
 | Example | Shows |
 |---|---|
-| [quickstart](examples/quickstart/main.go) | the program above, anonymous |
-| [point-forecast](examples/point-forecast/main.go) | a forecast at coordinates with elevation (Pro key from `OUREA_API_KEY`) |
+| [point-forecast](examples/point-forecast/main.go) | the quickstart above: a forecast at coordinates with elevation (free key from `OUREA_API_KEY`) |
+| [quickstart](examples/quickstart/main.go) | a named location, anonymous (no key) |
 | [chance-of-snow](examples/chance-of-snow/main.go) | several `Chance` terms in one call, with windows and member counts |
 | [storm-total](examples/storm-total/main.go) | `Total` window distributions for precipitation and snowfall |
 | [search-and-catalog](examples/search-and-catalog/main.go) | search, then page through the catalog with the cursor |
 | [current-and-alerts](examples/current-and-alerts/main.go) | current conditions and active alerts for a location |
-| [error-handling](examples/error-handling/main.go) | catching an out-of-coverage error by its code; reading rate-limit state |
+| [error-handling](examples/error-handling/main.go) | `PRO_REQUIRED` on a Pro-only option (`Models: true`), recognising `MONTHLY_QUOTA_EXCEEDED`, an out-of-coverage error by its code; reading rate-limit state |
 | [units](examples/units/main.go) | the same forecast in metric and imperial |
 | [snow-report](examples/snow-report/main.go) | `Explore` rankings, a season to date, and the run-by-run snow trend |
 
@@ -276,7 +349,9 @@ such as an invalid `Chance`).
 Connection errors (except TLS verification failures), 429, 502, 503 and 504
 are retried twice by default (`WithMaxRetries`), with full-jitter backoff; a
 429, 503 or 504 `Retry-After` is honoured exactly when it is 60 s or less, and
-returned in `RetryAfter` when it is longer. Nothing else is retried. Each
+returned in `RetryAfter` when it is longer, so `MONTHLY_QUOTA_EXCEEDED`,
+whose `Retry-After` is the time until the month turns, is returned at once
+rather than waited out. Nothing else is retried. Each
 attempt times out after 30 s (`WithTimeout`), and `ctx` bounds the whole call.
 
 Every result embeds `ResponseMeta`: `f.RateLimit` holds the response's
