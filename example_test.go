@@ -93,7 +93,7 @@ func ExampleError() {
 	case errors.As(err, &apiErr) && apiErr.Code == ensembleweather.CodeOutsideCoverage:
 		fmt.Println("outside the forecast domain:", apiErr.Message)
 	case errors.Is(err, ensembleweather.ErrPermission):
-		fmt.Println("needs a Pro key")
+		fmt.Println("no key: coordinates need an API key")
 	case errors.Is(err, ensembleweather.ErrRateLimited):
 		fmt.Println("retry after", apiErr.RetryAfter)
 	case err != nil:

@@ -61,7 +61,7 @@ func serve(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case path == "forecast":
 		if !keyed {
-			writeError(w, 403, "PRO_REQUIRED", "Forecasts at arbitrary coordinates need a Pro API key.")
+			writeError(w, 403, "PRO_REQUIRED", "Forecasts by coordinates need an API key.")
 			return
 		}
 		lat, _ := strconv.ParseFloat(q.Get("lat"), 64)
@@ -72,6 +72,10 @@ func serve(w http.ResponseWriter, r *http.Request) {
 		}
 		write(w, r, keyed, forecast(q))
 	case len(parts) == 3 && parts[0] == "locations":
+		if q.Get("models") == "true" && !keyed {
+			writeError(w, 403, "PRO_REQUIRED", "`models` requires a Pro subscription.")
+			return
+		}
 		write(w, r, keyed, forecast(q))
 	case len(parts) == 4 && parts[0] == "locations" && parts[3] == "current":
 		write(w, r, keyed, fixture("current.json"))

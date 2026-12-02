@@ -7,6 +7,20 @@ independent of the API version; every 0.x release targets API contract v1.
 
 ## [Unreleased]
 
+### Changed
+
+- Docs and examples follow the API's Free coordinate allowance (KAN-3847): a
+  Free API key gets 1,000 forecasts by coordinates per UTC calendar month,
+  then `429 MONTHLY_QUOTA_EXCEEDED`. The README quickstart now leads with
+  `examples/point-forecast`, a coordinate forecast with a free key from
+  `OUREA_API_KEY`, and keeps the anonymous named-location quickstart as the
+  no-signup path. `examples/error-handling` shows `PRO_REQUIRED` on a
+  Pro-only option (`Models: true`) and recognises `MONTHLY_QUOTA_EXCEEDED` by
+  its `Code` and `RetryAfter`. The `GetPointForecast` and package docs no
+  longer say coordinate forecasts need a Pro key. The examples' stub API
+  refuses anonymous `models=true` with `403 PRO_REQUIRED`. No SDK behaviour
+  change.
+
 ## [0.1.0] - 2026-12-01
 
 The first tagged release, at `oureawx.com/go/ensemble-weather@v0.1.0`.

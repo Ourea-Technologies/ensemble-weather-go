@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: BSD-2-Clause
 
 // Point forecast: a forecast at coordinates with an explicit elevation (the
-// top of a ski lift). Forecasts at coordinates need a Pro key, read here from
+// top of a ski lift), with a free API key (1,000 coordinate forecasts a
+// month). Make one at https://oureawx.com/account and export it as
 // OUREA_API_KEY; without one the example says so and exits.
 package main
 
@@ -15,11 +16,12 @@ import (
 )
 
 func main() {
-	if os.Getenv("OUREA_API_KEY") == "" {
-		fmt.Println("point-forecast: set OUREA_API_KEY to a Pro key to run this example")
+	apiKey := os.Getenv("OUREA_API_KEY") // free API key, 1,000 coordinate forecasts a month
+	if apiKey == "" {
+		fmt.Println("point-forecast: set OUREA_API_KEY to your free API key to run this example")
 		return
 	}
-	client := ew.NewClient() // reads OUREA_API_KEY
+	client := ew.NewClient(ew.WithAPIKey(apiKey))
 
 	at := ew.Point{Lat: 45.3311, Lon: -121.6649, ElevationM: ew.Ptr(2050.0)}
 	f, err := client.GetPointForecast(context.Background(), at, &ew.ForecastParams{MaxHours: 48})

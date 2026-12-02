@@ -21,7 +21,9 @@
 //
 // Pass a key with [WithAPIKey] or set OUREA_API_KEY. With no key, calls are
 // anonymous (the Free tier). Forecasts at coordinates ([Client.GetPointForecast])
-// need a Pro key, and [Client.SnowTrend] a Plus or Pro key. Search, catalog
+// need a key: a Free key gets 1,000 a month (then 429 MONTHLY_QUOTA_EXCEEDED),
+// a Pro key is unmetered. Current conditions and alerts at coordinates need a
+// Pro key, and [Client.SnowTrend] a Plus or Pro key. Search, catalog
 // details, composition and attribution are by default sent
 // without the key so their responses are shared at the edge cache; use
 // [WithKeyOnOpenRoutes] to attribute every request to the key.
@@ -43,7 +45,8 @@
 // sentinel ([ErrNotFound], [ErrRateLimited], ...), and read its Status, Code,
 // Message, RequestID, DocURL and RetryAfter with errors.As. Connection errors,
 // 429, 502, 503 and 504 are retried (2 retries by default) with full-jitter
-// backoff, honouring Retry-After (on 429, 503 and 504) up to 60 s.
+// backoff, honouring Retry-After (on 429, 503 and 504) up to 60 s; a longer
+// Retry-After, such as MONTHLY_QUOTA_EXCEEDED's, is returned at once.
 //
 // # Caching
 //
